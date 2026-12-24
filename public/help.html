@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>智办 AI · 使用帮助</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #17261f;
+        --muted: #6d786f;
+        --forest: #123c33;
+        --paper: #f5f0e6;
+        --card: #fffdf8;
+        --line: rgba(22, 46, 36, 0.12);
+        --gold: #c7974a;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: radial-gradient(900px 450px at 100% 0%, rgba(214, 176, 105, 0.2), transparent 65%), var(--paper);
+        color: var(--ink);
+        font-family: "Avenir Next", "PingFang SC", "Microsoft YaHei", sans-serif;
+        line-height: 1.7;
+      }
+      main { max-width: 720px; margin: 0 auto; padding: 44px 24px 60px; }
+      .badge {
+        display: inline-flex; align-items: center; gap: 7px;
+        font-size: 11px; font-weight: 700; letter-spacing: .12em; color: #7b5722;
+      }
+      .badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); }
+      h1 { margin: 12px 0 8px; font-family: "Songti SC", "STSong", Georgia, serif; font-size: 36px; line-height: 1.3; letter-spacing: -.01em; }
+      .lead { margin: 0 0 28px; color: var(--muted); font-size: 15px; }
+      .card { margin: 14px 0; padding: 20px 22px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 6px 22px rgba(25, 45, 35, .05); }
+      .card h2 { margin: 0 0 8px; font-size: 17px; }
+      .card p { margin: 6px 0; color: #3c4a43; font-size: 14px; }
+      ol, ul { margin: 8px 0 0; padding-left: 1.35em; color: #3c4a43; }
+      li { margin: 5px 0; }
+      code { padding: 1px 5px; border-radius: 5px; background: rgba(18, 60, 51, .08); color: var(--forest); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .9em; }
+      .hint { margin-top: 22px; padding: 12px 14px; border-left: 3px solid var(--gold); border-radius: 0 10px 10px 0; background: rgba(242, 229, 203, .45); color: #6f4d1e; font-size: 13px; }
+      footer { margin-top: 30px; color: var(--muted); font-size: 12px; }
+      a { color: var(--forest); font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="badge">智办 AI · 使用帮助</div>
+      <h1>让 Office 里的每一页，<br />都能直接对话。</h1>
+      <p class="lead">智办 AI 是一个内嵌在 Word、Excel 和 PowerPoint 中的大模型任务窗格。它读取你允许发送的当前内容，生成可直接使用的回答，并帮你把结果写回文档。</p>
+
+      <section class="card">
+        <h2>第一次使用</h2>
+        <ol>
+          <li>在项目目录复制 <code>.env.example</code> 为 <code>.env</code>，填写 <code>LLM_BASE_URL</code>、<code>LLM_MODEL</code> 和 <code>LLM_API_KEY</code>（也可以留空密钥，在任务窗格右上角的设置里填写）。</li>
+          <li>准备本地服务：首次可双击项目里的 <code>install-on-demand.command</code> 安装 macOS 按需启动配置——它不会随登录启动 Node 服务，只在打开 Office 插件时自动启动；也可以手动运行 <code>./dev.sh</code>（首次会自动生成并尝试信任本地 HTTPS 证书）。</li>
+          <li>运行侧载脚本并重新打开 Office 应用：有终端权限时用 <code>./sideload.sh</code>，遇到 EPERM 时改用 <code>./sideload-finder.command</code>。</li>
+          <li>在 Word、Excel 或 PowerPoint 的“开始”选项卡中点击“打开智办 AI”。</li>
+        </ol>
+        <p><strong>打开文档时自动打开：</strong>在任务窗格的“设置”里勾选“打开文档时自动打开智办 AI”，保存设置后再保存当前文档。之后重新打开该文档时，任务窗格会自动显示。此设置仅对当前文档有效；本地服务仍需保持运行。</p>
+      </section>
+
+      <section class="card">
+        <h2>三种工作方式</h2>
+        <p><strong>Word：</strong>选中一段文字，使用“总结要点”“润色文字”“扩写内容”或“翻译成英文”。结果可直接插入到文档，或替换当前选区。让 AI 校对文档时，带原文引用的校对条目会先用当前文档核对引文：核对通过的显示「定位」按钮，点击后在 Word 中选中并跳转到对应原文；原文未找到的条目会显示「原文未找到」提示，方便识别模型误报。</p>
+        <p><strong>Excel：</strong>选中区域时读取选区；只选中一个单元格时读取工作表已用区域。回答中的 Markdown 表格可以直接写入新工作表，或写入当前选区（写入前会再次确认）。</p>
+        <p><strong>PowerPoint：</strong>读取当前幻灯片中的文字。生成的结果用 <code>## 标题</code> 分页，点击“生成幻灯片”后会在当前页之后添加新页面。</p>
+      </section>
+
+      <section class="card">
+        <h2>模型与隐私</h2>
+        <p>服务端与任意兼容 OpenAI Chat Completions 的服务通信。默认地址是 DeepSeek；可以在任务窗格右上角“设置”里直接修改 Base URL 和模型名称（只对当前浏览器生效，留空则跟随服务端默认地址），也可以将 <code>LLM_BASE_URL</code> 改为 OpenAI、Ollama 或其他兼容服务。</p>
+        <p><strong>获取可用模型：</strong>在设置中填好 Base URL 与 API Key 后，点击模型名称下方的“获取可用模型”，插件会请求该服务的 <code>/models</code> 接口并列出可选模型，点击即可填入。若服务商不支持该接口，仍可手动输入模型名称。</p>
+        <p>你在设置里填写的 API Key 只保存在当前浏览器或标签页会话中，每次请求经由本机服务转发到你填写的 Base URL，不会写入智办 AI 的服务端存储。关闭“在此设备记住密钥”后，Key 仅保留到本次会话结束。</p>
+        <p><strong>长文档较慢或只显示空白？</strong>DeepSeek V4 等思考模型默认先“思考”再回答，思考 token 也占用输出额度。可在服务端 <code>.env</code> 设置 <code>LLM_THINKING=disabled</code> 关闭思考模式，或增大 <code>LLM_MAX_TOKENS</code>；修改后重启服务（按需模式请重新运行 <code>install-on-demand.command</code>）。</p>
+        <p>请不要在处理敏感文档时使用不受信任的模型服务。发送前检查任务窗格顶部的上下文预览，并可通过右侧开关关闭上下文发送。</p>
+      </section>
+
+      <div class="hint">
+        <strong>提示：</strong>模型可能会犯错，尤其是数字、引用和公式。把内容插入正式文档之前，请核对生成结果。
+      </div>
+      <footer>项目说明与故障排查请查看仓库根目录的 README.md。</footer>
+    </main>
+  </body>
+</html>

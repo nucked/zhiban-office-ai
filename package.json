@@ -1,0 +1,44 @@
+{
+  "name": "zhiban-office-ai",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "智办 AI —— 面向 Word、Excel、PowerPoint 的大模型任务窗格插件",
+  "packageManager": "pnpm@11.28.5",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "tsc --noEmit && vite build",
+    "start": "node scripts/start.mjs",
+    "certs": "node scripts/certs.mjs",
+    "trust-cert": "node scripts/certs.mjs --trust",
+    "sideload": "node scripts/sideload.mjs",
+    "unsideload": "node scripts/sideload.mjs --remove",
+    "validate:manifest": "office-addin-manifest validate manifest.xml",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "test:e2e": "node tests/e2e.mjs",
+    "check": "pnpm run build && pnpm test"
+  },
+  "dependencies": {
+    "dotenv": "18.0.10",
+    "express": "5.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-markdown": "10.1.0",
+    "remark-gfm": "4.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/office-js": "1.0.618",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "4.3.4",
+    "office-addin-manifest": "3.0.1",
+    "playwright-core": "1.66.1",
+    "tsx": "4.23.16",
+    "typescript": "7.1.2",
+    "vite": "4.5.14"
+  }
+}
