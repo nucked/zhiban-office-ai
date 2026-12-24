@@ -63,6 +63,8 @@ export function ChatMessages({
   onOpenSettings,
 }: ChatMessagesProps) {
   const hostActions = actionsForHost(host, context);
+  const locateLabel =
+    host === 'word' ? 'Word 文档' : host === 'excel' ? 'Excel 工作表' : 'PowerPoint 演示文稿';
 
   return (
     <div className="messages" role="log" aria-live="polite" aria-label="对话记录">
@@ -93,13 +95,14 @@ export function ChatMessages({
                   <MarkdownView
                     content={message.content}
                     onLocate={
-                      host === 'word' && !isStreaming
+                      !isStreaming
                         ? (candidates, primaryTarget) => onLocate(message, candidates, primaryTarget)
                         : undefined
                     }
                     locatingTarget={locating?.messageId === message.id ? locating.target : null}
                     locateDisabled={locating !== null}
                     contextText={message.contextText}
+                    locateLabel={locateLabel}
                   />
                 </div>
               ) : null}

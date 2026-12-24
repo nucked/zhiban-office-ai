@@ -14,6 +14,8 @@ interface MarkdownViewProps {
   locateDisabled?: boolean;
   /** 生成这条回答时实际使用的文档上下文，用于验证引文是否真实存在。 */
   contextText?: string;
+  /** 宿主界面名称，如“Word 文档”“Excel 工作表”“PowerPoint 演示文稿”。 */
+  locateLabel?: string;
 }
 
 export function MarkdownView({
@@ -22,6 +24,7 @@ export function MarkdownView({
   locatingTarget = null,
   locateDisabled = false,
   contextText,
+  locateLabel = 'Office 内容',
 }: MarkdownViewProps) {
   return (
     <div className="markdown">
@@ -52,7 +55,7 @@ export function MarkdownView({
                     {children}
                     <span
                       className="locate-missing"
-                      title="模型引用的原文不在当前文档上下文中，可能是识别有误、文档已修改或上下文被截断；请人工核对。"
+                      title="模型引用的原文不在生成回答时使用的上下文中，可能是识别有误、内容已修改或上下文被截断；请人工核对。"
                       data-testid="locate-missing"
                     >
                       <Icon name="alert" size={12} />
@@ -80,11 +83,11 @@ export function MarkdownView({
                   disabled={locateDisabled || isLocating}
                   title={
                     plan.kind === 'clause'
-                      ? `在 Word 文档中定位到条款：${primary}`
-                      : `在 Word 文档中定位：${primary}`
+                      ? `在 ${locateLabel} 中定位到条款：${primary}`
+                      : `在 ${locateLabel} 中定位：${primary}`
                   }
-                  aria-label={`在 Word 文档中定位：${primary}`}
-                  data-testid="locate-in-word"
+                  aria-label={`在 ${locateLabel} 中定位：${primary}`}
+                  data-testid="locate-button"
                   data-locate-target={primary}
                 >
                   {isLocating ? (

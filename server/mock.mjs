@@ -3,6 +3,8 @@ const clip = (value, max = 64) => {
   return compact.length > max ? `${compact.slice(0, max)}…` : compact;
 };
 
+const PROOFREADING_INTENT = /错别字|校对|纠错|查错|查找错/;
+
 function mockWordProofread(prompt, contextText) {
   return [
     '> 当前为**演示模式**，以下校对条目用于演示「点击定位」功能，并非真实大模型的校对结果。',
@@ -20,7 +22,7 @@ function mockWordProofread(prompt, contextText) {
 }
 
 function mockWord(prompt, contextText) {
-  if (/错别字|校对|纠错|查错|查找错/.test(prompt)) {
+  if (PROOFREADING_INTENT.test(prompt)) {
     return mockWordProofread(prompt, contextText);
   }
   return [
@@ -41,7 +43,23 @@ function mockWord(prompt, contextText) {
   ].join('\n');
 }
 
+function mockExcelProofread(prompt, contextText) {
+  return [
+    '> 当前为**演示模式**，以下校对条目用于演示 Excel 的「点击定位」功能，并非真实校对结果。',
+    '',
+    '### 校对结果（示例）',
+    '',
+    `已收到问题「${clip(prompt, 40)}」，并读取约 ${contextText.length.toLocaleString()} 个字符的表格上下文。`,
+    '',
+    '1. **A2 单元格附近**：“星河 CRM” → 建议核对产品正式名称与命名规范。',
+    '2. **A4 单元格附近**：“云帆分析” → 建议与业务方确认产品线名称。',
+    '',
+    '点击任意条目末尾的「定位」按钮，可模拟切换到对应工作表并选中单元格。',
+  ].join('\n');
+}
+
 function mockExcel(prompt, contextText) {
+  if (PROOFREADING_INTENT.test(prompt)) return mockExcelProofread(prompt, contextText);
   return [
     '> 当前为**演示模式**，以下表格用于展示「把模型结果写入 Excel」的完整流程，并非对真实数据的分析结论。',
     '',
@@ -59,7 +77,23 @@ function mockExcel(prompt, contextText) {
   ].join('\n');
 }
 
+function mockPowerPointProofread(prompt, contextText) {
+  return [
+    '> 当前为**演示模式**，以下校对条目用于演示 PowerPoint 的「点击定位」功能，并非真实校对结果。',
+    '',
+    '### 校对结果（示例）',
+    '',
+    `已收到问题「${clip(prompt, 40)}」，并读取约 ${contextText.length.toLocaleString()} 个字符的幻灯片上下文。`,
+    '',
+    '1. **第 3 页标题**：“让每一份文档都会思考” → 建议确认标题措辞是否与发布会主题一致。',
+    '2. **第 3 页正文**：“从选中文字到插入成稿，只需要一次对话” → 建议核对标点与句子节奏。',
+    '',
+    '点击任意条目末尾的「定位」按钮，可模拟跳转到对应幻灯片并选中文本框。',
+  ].join('\n');
+}
+
 function mockPowerPoint(prompt, contextText) {
+  if (PROOFREADING_INTENT.test(prompt)) return mockPowerPointProofread(prompt, contextText);
   return [
     '## 演示模式说明',
     '',

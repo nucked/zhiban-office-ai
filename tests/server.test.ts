@@ -207,7 +207,7 @@ describe('提示词与上游解析', () => {
     assert.match(messages[0].content, /Microsoft PowerPoint/);
   });
 
-  it('Word 校对请求附加严格的原文核对规则，其他请求与宿主不附加', () => {
+  it('校对请求附加严格的原文核对规则，非校对请求不附加', () => {
     const proof = buildChatMessages({
       host: 'word',
       context: { text: '必须加盖乙方公司公章方为有效' },
@@ -226,9 +226,23 @@ describe('提示词与上游解析', () => {
     const excel = buildChatMessages({
       host: 'excel',
       context: { text: 'A\tB' },
-      messages: [{ role: 'user', content: '查找错别字' }],
+      messages: [{ role: 'user', content: '分析数据' }],
     });
     assert.doesNotMatch(excel[0].content, /严格的文档校对/);
+
+    const excelProofread = buildChatMessages({
+      host: 'excel',
+      context: { text: '星河 CRM\t1280' },
+      messages: [{ role: 'user', content: '查找错别字' }],
+    });
+    assert.match(excelProofread[0].content, /严格的文档校对/);
+
+    const pptProofread = buildChatMessages({
+      host: 'powerpoint',
+      context: { text: '让每一份文档都会思考' },
+      messages: [{ role: 'user', content: '校对一下' }],
+    });
+    assert.match(pptProofread[0].content, /严格的文档校对/);
   });
 
   it('兼容字符串、内容块和缺失的 usage', () => {

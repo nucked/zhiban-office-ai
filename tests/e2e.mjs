@@ -410,7 +410,7 @@ async function main() {
           { timeout: 20_000 },
         );
         assert.match(await page.locator('.assistant-content').innerText(), /校对结果/);
-        const locateButtons = page.locator('[data-testid="locate-in-word"]');
+        const locateButtons = page.locator('[data-testid="locate-button"]');
         assert.equal(await locateButtons.count(), 3);
         assert.deepEqual(await locateButtons.allInnerTexts(), ['定位', '定位', '定位']);
         assert.equal(
@@ -420,6 +420,55 @@ async function main() {
         await screenshot(page, 'word-locate.png');
         await locateButtons.first().click();
         await waitForToast(page, '演示模式：已模拟在 Word 文档中定位到');
+        assert.ok(page._pageErrors.length === 0, `页面脚本错误：${page._pageErrors.join(' | ')}`);
+      } finally {
+        await context.close();
+      }
+    });
+
+    await step('Excel 校对结果条目可点击“定位”', async () => {
+      const { context, page } = await newPage(browser, 'excel');
+      try {
+        await waitForReady(page);
+        await page.locator('.composer-input').fill('查找错别字');
+        await page.locator('[data-testid="send-button"]').click();
+        await page.waitForFunction(
+          () => document.querySelectorAll('.message.assistant[data-status="done"]').length === 1,
+          undefined,
+          { timeout: 20_000 },
+        );
+        assert.match(await page.locator('.assistant-content').innerText(), /校对结果/);
+        const locateButtons = page.locator('[data-testid="locate-button"]');
+        assert.equal(await locateButtons.count(), 2);
+        assert.equal(await locateButtons.first().getAttribute('data-locate-target'), '星河 CRM');
+        await locateButtons.first().click();
+        await waitForToast(page, '演示模式：已模拟在 Excel 工作表中定位到');
+        assert.ok(page._pageErrors.length === 0, `页面脚本错误：${page._pageErrors.join(' | ')}`);
+      } finally {
+        await context.close();
+      }
+    });
+
+    await step('PowerPoint 校对结果条目可点击“定位”', async () => {
+      const { context, page } = await newPage(browser, 'powerpoint');
+      try {
+        await waitForReady(page);
+        await page.locator('.composer-input').fill('查找错别字');
+        await page.locator('[data-testid="send-button"]').click();
+        await page.waitForFunction(
+          () => document.querySelectorAll('.message.assistant[data-status="done"]').length === 1,
+          undefined,
+          { timeout: 20_000 },
+        );
+        assert.match(await page.locator('.assistant-content').innerText(), /校对结果/);
+        const locateButtons = page.locator('[data-testid="locate-button"]');
+        assert.equal(await locateButtons.count(), 2);
+        assert.equal(
+          await locateButtons.first().getAttribute('data-locate-target'),
+          '让每一份文档都会思考',
+        );
+        await locateButtons.first().click();
+        await waitForToast(page, '演示模式：已模拟在 PowerPoint 演示文稿中定位到');
         assert.ok(page._pageErrors.length === 0, `页面脚本错误：${page._pageErrors.join(' | ')}`);
       } finally {
         await context.close();

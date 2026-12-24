@@ -294,6 +294,30 @@ export function buildWordSearchQueries(candidates: string[]): string[] {
   return queries;
 }
 
+export interface LocateSearchTerm {
+  /** 用于提示/校验的原始片段。 */
+  term: string;
+  /** 去掉空白、标点、符号并归一化后的匹配串。 */
+  normalized: string;
+}
+
+/**
+ * Excel / PowerPoint 的定位搜索词：同时使用原始引文、去符号/空格片段、
+ * 空白词片段、分句片段与紧凑形式，按“完整引文优先”的顺序去重。
+ */
+export function buildLocateSearchTerms(candidates: string[]): LocateSearchTerm[] {
+  const result: LocateSearchTerm[] = [];
+  const seen = new Set<string>();
+  const source = [...candidates, ...buildWordSearchQueries(candidates.slice(0, 8))];
+  for (const term of source) {
+    const normalized = normalizeForLocate(term);
+    if (normalized.length < 2 || seen.has(normalized)) continue;
+    seen.add(normalized);
+    result.push({ term: term.replace(/\s+/g, ' ').trim(), normalized });
+  }
+  return result;
+}
+
 /** 用于提示气泡的短标签，避免把整段长引用放进提示。 */
 export function shortenLocateLabel(value: string, maxChars = 24): string {
   const chars = Array.from(value.replace(/\s+/g, ' ').trim());

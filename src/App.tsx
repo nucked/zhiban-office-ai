@@ -388,7 +388,7 @@ export default function App() {
   };
 
   const handleLocate = async (message: ChatMessage, candidates: string[], primaryTarget: string) => {
-    if (!runtime || runtime.host !== 'word' || locating) return;
+    if (!runtime || locating) return;
     setLocating({ messageId: message.id, target: primaryTarget });
     try {
       const result = await runtime.locate(candidates);

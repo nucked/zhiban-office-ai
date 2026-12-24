@@ -6,7 +6,12 @@ import {
   parseMatrixFromMarkdown,
   parseSlideDeck,
 } from './markdown';
-import { buildWordSearchQueries, shortenLocateLabel } from './locate';
+import {
+  buildLocateSearchTerms,
+  buildWordSearchQueries,
+  normalizeForLocate,
+  shortenLocateLabel,
+} from './locate';
 import {
   readAutoOpenSetting,
   saveAutoOpenSetting,
@@ -361,6 +366,167 @@ async function locateInWord(candidates: string[]): Promise<LocateResult> {
   return result;
 }
 
+async function locateInExcel(candidates: string[]): Promise<LocateResult> {
+  const terms = buildLocateSearchTerms(candidates);
+  if (terms.length === 0) return { found: false, message: '没有可定位的原文片段。' };
+  const queries = buildWordSearchQueries(candidates.slice(0, 8));
+  const nativeFindSupported =
+    typeof Office === 'undefined' ||
+    !Office.context?.requirements?.isSetSupported ||
+    Office.context.requirements.isSetSupported('ExcelApi', '1.9');
+  let result: LocateResult = {
+    found: false,
+    message: '未在当前工作簿中找到对应内容，内容可能已被修改，或来自其他工作表。',
+  };
+  try {
+    await Excel.run(async (context) => {
+      const sheets = context.workbook.worksheets;
+      sheets.load('items/name,items/id,items/visibility');
+      const active = sheets.getActiveWorksheet();
+      active.load('name,visibility');
+      await context.sync();
+
+      // 优先搜索当前活动工作表，再搜索其他可见工作表。
+      const ordered = [active, ...sheets.items.filter((sheet) => sheet.name !== active.name)];
+      for (const sheet of ordered) {
+        if (String(sheet.visibility) !== 'Visible') continue;
+        const used = sheet.getUsedRangeOrNullObject();
+        used.load('address,rowCount,columnCount');
+        await context.sync();
+        if (used.isNullObject || used.rowCount === 0 || used.columnCount === 0) continue;
+
+        // 1) 原生 Worksheet.find：对完整引句/高辨识度片段直接搜索整个已用区域。
+        if (nativeFindSupported) {
+          for (const query of queries.slice(0, 10)) {
+            const found = used.findOrNullObject(query, {
+              completeMatch: false,
+              matchCase: false,
+            });
+            found.load('address');
+            await context.sync();
+            if (found.isNullObject) continue;
+            sheet.activate();
+            await context.sync();
+            found.select();
+            await context.sync();
+            result = {
+              found: true,
+              message: `已定位到 Excel 单元格 ${found.address}（匹配「${shortenLocateLabel(query)}」）`,
+            };
+            return;
+          }
+        }
+
+        // 2) 对中等大小的已用区域做归一化扫描：处理空格、标点、全半角差异。
+        if (used.rowCount * used.columnCount <= 60_000) {
+          used.load('values');
+          await context.sync();
+          const values = used.values as unknown[][];
+          for (let rowIndex = 0; rowIndex < values.length; rowIndex += 1) {
+            const row = values[rowIndex] ?? [];
+            for (let columnIndex = 0; columnIndex < row.length; columnIndex += 1) {
+              const raw = row[columnIndex];
+              if (raw === null || raw === undefined || raw === '') continue;
+              const normalizedCell = normalizeForLocate(String(raw));
+              if (!normalizedCell) continue;
+              const matched = terms.find((item) => normalizedCell.includes(item.normalized));
+              if (!matched) continue;
+              const cell = used.getCell(rowIndex, columnIndex);
+              cell.load('address');
+              await context.sync();
+              sheet.activate();
+              await context.sync();
+              cell.select();
+              await context.sync();
+              result = {
+                found: true,
+                message: `已定位到 Excel 单元格 ${cell.address}（匹配「${shortenLocateLabel(matched.term)}」）`,
+              };
+              return;
+            }
+          }
+        }
+      }
+    });
+  } catch (error) {
+    return { found: false, message: toUserFacingOfficeError(error) };
+  }
+  return result;
+}
+
+async function locateInPowerPoint(candidates: string[]): Promise<LocateResult> {
+  const terms = buildLocateSearchTerms(candidates);
+  if (terms.length === 0) return { found: false, message: '没有可定位的原文片段。' };
+  if (
+    typeof Office !== 'undefined' &&
+    Office.context?.requirements?.isSetSupported &&
+    !Office.context.requirements.isSetSupported('PowerPointApi', '1.5')
+  ) {
+    return {
+      found: false,
+      message: '当前 PowerPoint 版本不支持自动选择幻灯片与文本框，请升级 Office 后重试。',
+    };
+  }
+  let result: LocateResult = {
+    found: false,
+    message: '未在当前演示文稿中找到对应文字，内容可能已被修改，或来自其他幻灯片。',
+  };
+  try {
+    await PowerPoint.run(async (context) => {
+      const presentation = context.presentation;
+      const slides = presentation.slides;
+      slides.load('items/id,items/index');
+      await context.sync();
+
+      let activeIndex = -1;
+      try {
+        const selected = presentation.getSelectedSlides();
+        selected.load('items/index');
+        await context.sync();
+        if (selected.items.length > 0) activeIndex = selected.items[0].index;
+      } catch {
+        // 某些视图没有“选中幻灯片”，从头搜索即可。
+      }
+      const ordered =
+        activeIndex >= 0
+          ? [
+              ...slides.items.filter((slide) => slide.index === activeIndex),
+              ...slides.items.filter((slide) => slide.index !== activeIndex),
+            ]
+          : slides.items;
+
+      for (const slide of ordered) {
+        const shapes = slide.shapes;
+        shapes.load('items/id,items/name,items/type');
+        await context.sync();
+        const textShapes = shapes.items.filter((shape) => TEXT_SHAPE_TYPES.has(String(shape.type)));
+        if (textShapes.length === 0) continue;
+        for (const shape of textShapes) shape.textFrame.textRange.load('text');
+        await context.sync();
+
+        for (const shape of textShapes) {
+          const normalizedShape = normalizeForLocate(shape.textFrame.textRange.text || '');
+          if (!normalizedShape) continue;
+          const matched = terms.find((item) => normalizedShape.includes(item.normalized));
+          if (!matched) continue;
+          presentation.setSelectedSlides([slide.id]);
+          await context.sync();
+          slide.setSelectedShapes([shape.id]);
+          await context.sync();
+          result = {
+            found: true,
+            message: `已定位到第 ${slide.index + 1} 页的文本框（匹配「${shortenLocateLabel(matched.term)}」）`,
+          };
+          return;
+        }
+      }
+    });
+  } catch (error) {
+    return { found: false, message: toUserFacingOfficeError(error) };
+  }
+  return result;
+}
+
 async function applyExcel(text: string, action: OfficeAction): Promise<OfficeActionResult> {
   if (action !== 'excel-new-sheet' && action !== 'excel-write-selection') {
     throw new Error('不支持的 Excel 操作。');
@@ -578,9 +744,11 @@ function createDemoRuntime(host: Host): HostRuntime {
     async locate(candidates) {
       const target = candidates.find((candidate) => candidate.trim());
       if (!target) return { found: false, message: '没有可定位的原文片段。' };
+      const hostLabel =
+        host === 'word' ? ' Word 文档' : host === 'excel' ? ' Excel 工作表' : ' PowerPoint 演示文稿';
       return {
         found: true,
-        message: `演示模式：已模拟在 Word 文档中定位到「${shortenLocateLabel(target)}」（浏览器预览不会移动真实光标）`,
+        message: `演示模式：已模拟在${hostLabel}中定位到「${shortenLocateLabel(target)}」（浏览器预览不会移动真实光标）`,
       };
     },
   };
@@ -641,10 +809,9 @@ function createOfficeRuntime(host: Host): HostRuntime {
       }
     },
     async locate(candidates) {
-      if (host !== 'word') {
-        return { found: false, message: '点击定位目前仅支持 Word 文档。' };
-      }
-      return locateInWord(candidates);
+      if (host === 'word') return locateInWord(candidates);
+      if (host === 'excel') return locateInExcel(candidates);
+      return locateInPowerPoint(candidates);
     },
   };
 }

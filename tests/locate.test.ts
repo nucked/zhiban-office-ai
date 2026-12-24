@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import {
+  buildLocateSearchTerms,
   buildWordSearchQueries,
   extractLocateCandidates,
   extractLocatePlan,
@@ -125,6 +126,14 @@ describe('Word 校对结果定位解析', () => {
     const headingQueries = buildWordSearchQueries(['§十二、事故处理']);
     assert.equal(headingQueries[0], '§十二、事故处理');
     assert.equal(headingQueries[1], '十二、事故处理');
+  });
+
+  it('为 Excel / PowerPoint 生成去重且归一化的定位搜索词', () => {
+    const terms = buildLocateSearchTerms(['传真/固话：0998—2592896']);
+    assert.equal(terms[0].term, '传真/固话：0998—2592896');
+    assert.ok(terms.some((item) => item.normalized === '09982592896'));
+    assert.equal(new Set(terms.map((item) => item.normalized)).size, terms.length);
+    assert.ok(terms.every((item) => item.normalized.length >= 2));
   });
 
   it('没有引文的校对建议会退回到“第 X 条”定位', () => {

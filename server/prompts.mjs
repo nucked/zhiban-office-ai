@@ -41,7 +41,7 @@ const PROOFREADING_RULES = [
  */
 export function buildChatMessages({ host, messages, context }) {
   const lastUserText = [...messages].reverse().find((message) => message.role === 'user')?.content ?? '';
-  const proofreading = host === 'word' && PROOFREADING_HINT.test(lastUserText);
+  const proofreading = PROOFREADING_HINT.test(lastUserText);
   const result = [
     {
       role: 'system',
