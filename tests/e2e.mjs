@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { createServer as createHttpServer } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { homedir } from 'node:os';
@@ -420,6 +420,56 @@ async function main() {
         await screenshot(page, 'word-locate.png');
         await locateButtons.first().click();
         await waitForToast(page, '演示模式：已模拟在 Word 文档中定位到');
+        assert.ok(page._pageErrors.length === 0, `页面脚本错误：${page._pageErrors.join(' | ')}`);
+      } finally {
+        await context.close();
+      }
+    });
+
+    await step('Word 可添加/移除截图并通过附件发送给模型', async () => {
+      const { context, page } = await newPage(browser, 'word');
+      try {
+        await waitForReady(page);
+        const imageInput = page.locator('[data-testid="image-file-input"]');
+        // 非图片文件被拒绝，不会进入附件列表。
+        await imageInput.setInputFiles({
+          name: 'notes.txt',
+          mimeType: 'text/plain',
+          buffer: Buffer.from('not an image'),
+        });
+        await waitForToast(page, '仅支持 PNG、JPEG、WebP 图片');
+        assert.equal(await page.locator('.attachment-chip').count(), 0);
+        await page.locator('.toast-close').click();
+        await page.waitForSelector('.toast', { state: 'detached' });
+
+        const png = {
+          name: 'receipt.png',
+          mimeType: 'image/png',
+          buffer: readFileSync(resolve(PROJECT_ROOT, 'tests', 'fixtures', 'receipt.png')),
+        };
+        await imageInput.setInputFiles(png);
+        await page.waitForSelector('.attachment-chip img');
+        assert.equal(await page.locator('.attachment-chip').count(), 1);
+        assert.equal(await page.locator('[data-testid="send-button"]').isEnabled(), true);
+        await screenshot(page, 'image-attach.png');
+
+        // 可以移除后再重新添加。
+        await page.locator('.attachment-remove').click();
+        assert.equal(await page.locator('.attachment-chip').count(), 0);
+        await imageInput.setInputFiles(png);
+        await page.waitForSelector('.attachment-chip img');
+
+        // 不输入文字时，仅发送图片会自动附带默认分析指令。
+        await page.locator('[data-testid="send-button"]').click();
+        await page.waitForFunction(
+          () => document.querySelectorAll('.message.assistant[data-status="done"]').length === 1,
+          undefined,
+          { timeout: 20_000 },
+        );
+        assert.equal(await page.locator('.user-bubble-images img').count(), 1);
+        assert.match(await page.locator('.user-bubble-text').innerText(), /请分析这张图片（截图）的内容/);
+        assert.match(await page.locator('.assistant-content').innerText(), /已收到 1 张图片/);
+        assert.equal(await page.locator('.attachment-chip').count(), 0);
         assert.ok(page._pageErrors.length === 0, `页面脚本错误：${page._pageErrors.join(' | ')}`);
       } finally {
         await context.close();

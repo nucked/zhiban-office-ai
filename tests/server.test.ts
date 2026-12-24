@@ -6,6 +6,7 @@ import { after, before, describe, it } from 'node:test';
 import { createApp } from '../server/app.mjs';
 import {
   chatCompletionsUrl,
+  LIMITS,
   modelsUrl,
   normalizeBaseUrl,
   publicConfig,
@@ -21,8 +22,12 @@ import {
 import {
   validateApiKey,
   validateChatRequest,
+  validateImages,
   RequestError,
 } from '../server/validation.mjs';
+
+const PNG_1X1 =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
 
 function baseConfig(overrides: Record<string, unknown> = {}) {
   return {
@@ -178,6 +183,39 @@ describe('配置与校验', () => {
     assert.throws(() => validateApiKey('x'.repeat(513)), /API Key/);
     assert.throws(() => validateChatRequest(null as never), RequestError);
   });
+
+  it('接受合法的图片 data URL，并拒绝伪造格式、超限或过多的图片', () => {
+    const base = {
+      host: 'word',
+      messages: [{ role: 'user', content: '分析这张截图' }],
+    };
+    assert.deepEqual(validateChatRequest(base).images, []);
+    assert.deepEqual(validateChatRequest({ ...base, images: [PNG_1X1] }).images, [PNG_1X1]);
+
+    assert.throws(
+      () => validateChatRequest({ ...base, images: 'not-an-array' }),
+      (error: unknown) => error instanceof RequestError && error.code === 'INVALID_IMAGES',
+    );
+    assert.throws(
+      () => validateChatRequest({ ...base, images: ['data:image/svg+xml;base64,PHN2Zz48L3N2Zz4='] }),
+      (error: unknown) => error instanceof RequestError && error.code === 'INVALID_IMAGE',
+    );
+    assert.throws(
+      () => validateChatRequest({ ...base, images: ['data:image/png;base64,AAAA'] }),
+      (error: unknown) => error instanceof RequestError && error.code === 'INVALID_IMAGE',
+    );
+    assert.throws(
+      () => validateChatRequest({ ...base, images: Array(5).fill(PNG_1X1) }),
+      (error: unknown) => error instanceof RequestError && error.code === 'TOO_MANY_IMAGES',
+    );
+    const hugeBytes = Buffer.alloc(LIMITS.maxImageBytes + 1);
+    Buffer.from(PNG_1X1.split(',')[1], 'base64').copy(hugeBytes);
+    assert.throws(
+      () => validateChatRequest({ ...base, images: [`data:image/png;base64,${hugeBytes.toString('base64')}`] }),
+      (error: unknown) => error instanceof RequestError && error.code === 'IMAGE_TOO_LARGE',
+    );
+    assert.deepEqual(validateImages(undefined), []);
+  });
 });
 
 describe('提示词与上游解析', () => {
@@ -243,6 +281,35 @@ describe('提示词与上游解析', () => {
       messages: [{ role: 'user', content: '校对一下' }],
     });
     assert.match(pptProofread[0].content, /严格的文档校对/);
+  });
+
+  it('附带图片时只把图片放到最后一条用户消息中，并附加图片安全说明', () => {
+    const messages = buildChatMessages({
+      host: 'word',
+      context: { text: '工作表内容' },
+      messages: [
+        { role: 'user', content: '先看这条' },
+        { role: 'assistant', content: '好的' },
+        { role: 'user', content: '分析这张截图' },
+      ],
+      images: [PNG_1X1],
+    });
+    assert.ok(
+      messages.some(
+        (message: any) =>
+          message.role === 'system' &&
+          typeof message.content === 'string' &&
+          /本轮消息中附带了 1 张图片/.test(message.content),
+      ),
+    );
+    const users = messages.filter((message: any) => message.role === 'user');
+    assert.deepEqual(users[0], { role: 'user', content: '先看这条' });
+    assert.ok(Array.isArray(users.at(-1).content));
+    assert.deepEqual(users.at(-1).content[0], { type: 'text', text: '分析这张截图' });
+    assert.deepEqual(users.at(-1).content[1], {
+      type: 'image_url',
+      image_url: { url: PNG_1X1 },
+    });
   });
 
   it('兼容字符串、内容块和缺失的 usage', () => {
@@ -354,16 +421,33 @@ describe('HTTP API（演示模式）', () => {
     assert.equal(invalid.status, 400);
     assert.equal((await invalid.json()).error.code, 'INVALID_JSON');
 
-    const huge = await fetch(`${baseUrl}/api/chat`, {
+    const huge = await fetch(`${baseUrl}/api/models`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ baseUrl: 'https://example.com/v1', padding: 'x'.repeat(125_000) }),
+    });
+    assert.equal(huge.status, 413);
+    assert.equal((await huge.json()).error.code, 'PAYLOAD_TOO_LARGE');
+  });
+
+  it('演示模式收到图片时会在回答中明确说明未真正识别图片', async () => {
+    const response = await fetch(`${baseUrl}/api/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         host: 'word',
-        messages: [{ role: 'user', content: 'x'.repeat(125_000) }],
+        messages: [{ role: 'user', content: '分析这张截图' }],
+        images: [PNG_1X1],
       }),
     });
-    assert.equal(huge.status, 413);
-    assert.equal((await huge.json()).error.code, 'PAYLOAD_TOO_LARGE');
+    assert.equal(response.status, 200);
+    const events = parseSse(await response.text());
+    const reply = events
+      .filter((event: any) => event.type === 'delta')
+      .map((event: any) => event.content)
+      .join('');
+    assert.match(reply, /已收到 1 张图片/);
+    assert.match(reply, /演示模式/);
   });
 });
 
@@ -501,6 +585,38 @@ describe('真实代理路径与上游错误', () => {
     await response.text();
     assert.equal(received.headers.authorization, 'Bearer browser-key');
     assert.equal(received.body.model, 'custom-model');
+  });
+
+  it('图片以 image_url 随最后一条用户消息转发给上游模型', async () => {
+    received = { headers: {}, body: null, calls: 0 };
+    mode = 'ok';
+    const response = await fetch(`${appUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        host: 'word',
+        model: 'vision-model',
+        messages: [{ role: 'user', content: '分析这张截图' }],
+        images: [PNG_1X1],
+      }),
+    });
+    const events = parseSse(await response.text());
+    assert.equal(events.at(-1).type, 'done');
+    assert.equal(received.calls, 1);
+    assert.equal(received.body.model, 'vision-model');
+    assert.ok(
+      received.body.messages.some(
+        (message: any) =>
+          message.role === 'system' &&
+          typeof message.content === 'string' &&
+          /1 张图片/.test(message.content),
+      ),
+    );
+    const last = received.body.messages.at(-1);
+    assert.equal(last.role, 'user');
+    assert.ok(Array.isArray(last.content));
+    assert.deepEqual(last.content[0], { type: 'text', text: '分析这张截图' });
+    assert.deepEqual(last.content[1], { type: 'image_url', image_url: { url: PNG_1X1 } });
   });
 
   it('上游直接返回 JSON 时也能转换为 SSE', async () => {

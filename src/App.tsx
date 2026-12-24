@@ -9,11 +9,13 @@ import { QuickActions } from './components/QuickActions';
 import { SettingsPanel } from './components/SettingsPanel';
 import { HOST_LABEL, QUICK_ACTIONS } from './lib/actions';
 import { ApiError, fetchServerConfig, streamChat } from './lib/api';
+import { prepareImages } from './lib/images';
 import { parseMatrixFromMarkdown } from './lib/markdown';
 import { isProofreadingRequest } from './lib/locate';
 import { createHostRuntime, toUserFacingOfficeError, type HostRuntime } from './lib/office';
 import { loadPreferences, savePreferences, type StoredPreferences } from './lib/storage';
 import type {
+  ChatImage,
   ChatMessage,
   DocContext,
   Host,
@@ -43,9 +45,9 @@ const HERO_COPY: Record<Host, { before: string; accent: string; description: str
 };
 
 const COMPOSER_PLACEHOLDER: Record<Host, string> = {
-  word: '告诉 AI 想怎么改，或直接提问…',
-  excel: '问数据、写公式，或让 AI 分析当前表格…',
-  powerpoint: '生成大纲、精简文字，或写一段演讲备注…',
+  word: '告诉 AI 想怎么改，直接提问，或粘贴截图…',
+  excel: '问数据、写公式，或粘贴表格截图分析…',
+  powerpoint: '生成大纲、精简文字，或粘贴幻灯片截图…',
 };
 
 function createId(prefix: string): string {
@@ -143,6 +145,7 @@ export default function App() {
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
+  const [pendingImages, setPendingImages] = useState<ChatImage[]>([]);
   const [streamingId, setStreamingId] = useState<string | null>(null);
   const [applyingKey, setApplyingKey] = useState<string | null>(null);
   const [locating, setLocating] = useState<{ messageId: string; target: string } | null>(null);
@@ -240,7 +243,11 @@ export default function App() {
 
   const contextIncluded = Boolean(contextEnabled && context?.text.trim());
 
-  const runTurn = async (history: ChatMessage[], rawUserText: string) => {
+  const runTurn = async (
+    history: ChatMessage[],
+    rawUserText: string,
+    attachedImages: ChatImage[] = [],
+  ) => {
     if (!runtime || !config) return;
     const userText = rawUserText.trim();
     if (!userText || abortRef.current) return;
@@ -250,6 +257,7 @@ export default function App() {
       role: 'user',
       content: userText,
       status: 'done',
+      images: attachedImages.length > 0 ? attachedImages : undefined,
       createdAt: Date.now(),
     };
     const assistantId = createId('assistant');
@@ -289,6 +297,7 @@ export default function App() {
         baseUrl: preferences.baseUrl,
         apiKey: preferences.apiKey,
         signal: controller.signal,
+        images: attachedImages.map((image) => image.dataUrl),
         onDelta: (delta) => {
           setMessages((current) =>
             current.map((message) =>
@@ -330,10 +339,27 @@ export default function App() {
   };
 
   const handleSend = (textOverride?: string) => {
-    const text = (textOverride ?? draft).trim();
+    const isNormalSend = textOverride === undefined;
+    const images = isNormalSend ? pendingImages : [];
+    const typed = (textOverride ?? draft).trim();
+    const text = typed || (images.length > 0 ? '请分析这张图片（截图）的内容。' : '');
     if (!text || isStreaming || !runtime) return;
-    if (textOverride === undefined) setDraft('');
-    void runTurn(messages, text);
+    if (isNormalSend) {
+      setDraft('');
+      setPendingImages([]);
+    }
+    void runTurn(messages, text, images);
+  };
+
+  const handleAttachImages = async (files: File[]) => {
+    if (files.length === 0 || isStreaming) return;
+    const result = await prepareImages(files, pendingImages);
+    setPendingImages(result.images);
+    if (result.errors.length > 0) showToast(result.errors[0], 'error');
+  };
+
+  const handleRemoveImage = (imageId: string) => {
+    setPendingImages((current) => current.filter((image) => image.id !== imageId));
   };
 
   const handleQuickAction = (prompt: string) => {
@@ -353,8 +379,9 @@ export default function App() {
     while (userIndex >= 0 && messages[userIndex].role !== 'user') userIndex -= 1;
     if (userIndex < 0) return;
     const userText = messages[userIndex].content;
+    const userImages = messages[userIndex].images ?? [];
     const before = messages.slice(0, userIndex);
-    void runTurn(before, userText);
+    void runTurn(before, userText, userImages);
   };
 
   const executeApply = async (message: ChatMessage, action: OfficeAction) => {
@@ -411,6 +438,7 @@ export default function App() {
     if (isStreaming) return;
     setMessages([]);
     setDraft('');
+    setPendingImages([]);
     setPendingAction(null);
     previousMessageCountRef.current = 0;
     stickToBottomRef.current = true;
@@ -598,6 +626,9 @@ export default function App() {
         maxLength={config.limits.messageChars}
         placeholder={COMPOSER_PLACEHOLDER[runtime.host]}
         inputRef={inputRef}
+        images={pendingImages}
+        onAddImages={handleAttachImages}
+        onRemoveImage={handleRemoveImage}
       />
 
       <SettingsPanel

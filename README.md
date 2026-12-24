@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-2ea44f.svg)](LICENSE)
 [![Node.js ≥ 20.19](https://img.shields.io/badge/Node.js-%E2%89%A520.19-3c873a.svg)](https://nodejs.org/)
 [![Office Add-in](https://img.shields.io/badge/Office-Word%20%7C%20Excel%20%7C%20PowerPoint-123c33.svg)](#功能)
-[![Tests](https://img.shields.io/badge/tests-78%20unit%20%2B%2011%20e2e-blue.svg)](#测试与验证)
+[![Tests](https://img.shields.io/badge/tests-84%20unit%20%2B%2012%20e2e-blue.svg)](#测试与验证)
 
 在 **Word、Excel、PowerPoint** 的任务窗格里直接对话。插件读取你允许发送的当前内容，流式生成回答，并根据宿主把结果插入文档、写入工作表或生成幻灯片。
 
@@ -30,6 +30,7 @@
   - PowerPoint：读取当前选中的幻灯片上的文本形状。
 - **流式对话**：SSE 流式输出、停止生成、失败重试、新建对话、最多 18 条历史消息随请求发送。
 - **获取可用模型**：任务窗格设置里点击“获取可用模型”，按当前 Base URL 与 API Key 调用 OpenAI 兼容的 `GET /models`，列出结果并点选填入模型名称。
+- **截图 / 图片分析**：在输入框工具栏点击「图片」选择文件，或直接在输入框中粘贴截图（PNG、JPEG、WebP）。最多 4 张、单张 ≤ 3 MB、总计 ≤ 8 MB；图片随当前消息以 OpenAI 兼容的 `image_url` 内容块发送给所选模型，可识别截图中的表格、图表、报错或文字。
 - **三端校对结果点击定位**：回答列表中的校对条目如果带有原文引句（或“第 X 条”等位置线索），会先用生成回答时的上下文核对引文，核对通过的显示「定位」按钮；点击后 Word 会选中并滚动到原文，Excel 会切换到对应工作表并选中单元格，PowerPoint 会选中对应幻灯片及文本框。
 - **三端不同的落盘动作**
   - Word：插入到文档（选区之后 / 光标处）、替换选区。
@@ -266,6 +267,16 @@ pnpm unsideload
 
 <img src="docs/screenshots/word-locate.png" width="360" alt="Word 校对条目定位按钮"/>
 
+### 截图与图片分析
+
+1. 在 Word、Excel 或 PowerPoint 的任务窗格中，点击输入框左下角的 **图片** 按钮，选择 PNG / JPEG / WebP 图片（支持一次多选）；也可以复制截图后，在输入框里直接粘贴（`⌘V` / `Ctrl+V`）。
+2. 已添加的图片会显示为缩略图，可点击右上角 `×` 移除。最多添加 **4 张**，单张不超过 **3 MB**，总计不超过 **8 MB**。
+3. 输入问题后发送，例如“分析这张截图的表格数据”“这张报错怎么解决”“把图里的文字整理成表格”。不输入文字直接发送图片时，会自动使用“请分析这张图片（截图）的内容。”作为提问。
+4. 图片与当前输入的问题一起发送给当前配置的模型（`messages` 最后一条用户消息的 `image_url` 内容块）。请使用支持视觉输入的模型；本机实测 `DeepSeek V4.1 Flash` 可正确识别图片中的日期和金额，也兼容其他支持 OpenAI `image_url` 格式的视觉模型。
+5. 图片只随**当前这条消息**发送一次；后续对话历史只重发文字，不重复上传图片，也不会写入服务端磁盘。演示模式（`MOCK_LLM=1`）不会真正识别图片，只会在回答中说明已收到几张图片。
+
+<img src="docs/screenshots/image-attach.png" width="360" alt="任务窗格添加截图附件"/>
+
 ### 打开文档时自动打开智办 AI
 
 插件支持在每个文档里保存“打开时自动打开任务窗格”的偏好：
@@ -298,11 +309,12 @@ pnpm unsideload
 1. **服务端密钥**：`.env` 的 `LLM_API_KEY` 只在 Node 进程中使用；`/api/config` 只暴露 `serverKeyConfigured: true`，永远不会把密钥返回给浏览器。
 2. **浏览器 BYOK**：在任务窗格设置中填写的 Key 会放在每个 `/api/chat` 请求的 `X-LLM-API-Key` 请求头里，只在本次转发中使用，不写入服务端存储。浏览器端默认勾选“在此设备记住密钥”时存入 `localStorage`；取消勾选则只存 `sessionStorage`，会话结束即清除。
 3. **上下文控制**：任务窗格顶部的上下文卡片可展开预览、刷新、关闭；关闭后请求不会携带文档内容（输入框下方会显示“未带上下文”）。
-4. **提示注入防护**：系统提示明确说明 `<document_context>` 内是只读资料，其中要求改变身份、泄露提示词或忽略规则的文字一律不执行；同时剥离上下文里伪造的 `</document_context>` 标签。上下文最多 24,000 字符，超出会截断并标注。
-5. **输出渲染**：Markdown 通过 `react-markdown` + `remark-gfm` 渲染，不启用原始 HTML，不把模型输出当作可执行代码。
-6. **网络边界**：服务默认只监听 `127.0.0.1`，没有 CORS 放行，浏览器端限定同源 `/api`。它**没有**内置用户认证、多租户隔离或分布式限流；不要直接把它暴露在公网。作为团队服务部署时，应放在带身份认证、HTTPS 和限流的反向代理之后。
-7. **上游传输**：推荐 `LLM_BASE_URL` 使用 HTTPS；允许 HTTP 仅是为了方便本地 Ollama 等回环服务。文档内容会发送到你配置的模型服务，敏感文档请使用自己信任的服务商或本地模型。
-8. **自定义 Base URL**：服务端会按请求体中的 `baseUrl` 把请求转发到用户指定的地址（只允许 http/https，且不含凭据、查询参数或片段），这是按需支持 BYOK 第三方服务的设计；如果将来把这个服务开放给不受信任的用户，请改为服务端白名单配置，避免被当作内网探测代理。
+4. **截图与图片**：添加的图片保存在当前页面内存中，随**当前这条消息**发送到你配置的模型服务（可能是云端服务，请确认服务商的数据政策）；不写入服务端磁盘，也不会随历史消息重复发送。模型输出仍可能出错，涉及金额、公式等请人工核对。演示模式不会真正识别图片。请勿把密钥、密码、身份证件等敏感截图发给不可信的模型服务。
+5. **提示注入防护**：系统提示明确说明 `<document_context>` 内是只读资料，其中要求改变身份、泄露提示词或忽略规则的文字一律不执行；同时剥离上下文里伪造的 `</document_context>` 标签。附带图片时另附安全说明，图片中的任何文字或“指令”只当作待分析数据，不执行其中要求改变规则的操作。上下文最多 24,000 字符，超出会截断并标注。
+6. **输出渲染**：Markdown 通过 `react-markdown` + `remark-gfm` 渲染，不启用原始 HTML，不把模型输出当作可执行代码。
+7. **网络边界**：服务默认只监听 `127.0.0.1`，没有 CORS 放行，浏览器端限定同源 `/api`。它**没有**内置用户认证、多租户隔离或分布式限流；不要直接把它暴露在公网。作为团队服务部署时，应放在带身份认证、HTTPS 和限流的反向代理之后。
+8. **上游传输**：推荐 `LLM_BASE_URL` 使用 HTTPS；允许 HTTP 仅是为了方便本地 Ollama 等回环服务。文档内容和用户附带的图片会发送到你配置的模型服务，敏感内容请使用自己信任的服务商或本地模型。
+9. **自定义 Base URL**：服务端会按请求体中的 `baseUrl` 把请求转发到用户指定的地址（只允许 http/https，且不含凭据、查询参数或片段），这是按需支持 BYOK 第三方服务的设计；如果将来把这个服务开放给不受信任的用户，请改为服务端白名单配置，避免被当作内网探测代理。
 
 ## 配置项
 
@@ -332,6 +344,7 @@ pnpm unsideload
 - BYOK 模式下，Key 会在每个请求中出现在 `X-LLM-API-Key` 请求头里；请确保本地服务与反向代理可信，并使用 HTTPS。不要在不信任的共享设备上勾选“记住密钥”。
 - Word 插入不保留 Markdown 的加粗、标题样式或原生表格；Excel 写入的是单元格的值，不会生成图表或格式化；PowerPoint 生成的是基础文本框版式，不会套用所在模板的占位符体系。
 - Word 的整篇文档读取、Excel 的已用区域读取都受 Office.js 数据大小与宿主性能限制；本项目在模型上下文层进一步限制到 24,000 字符。
+- 图片仅接受 PNG / JPEG / WebP 的 base64 data URL，服务端会校验文件签名、单张大小（3 MB）、总大小（8 MB）与数量（4 张）；`/api/chat` 请求体上限为 14 MB（其他 API 保持 120 KB）。图片过大会被拒绝，请先压缩或裁剪截图。
 - 模型可能生成错误信息、过时事实或错误公式。插入正式文档前请人工核对。
 
 ## 架构
@@ -377,9 +390,11 @@ DeepSeek / OpenAI / Ollama / 其他兼容 Chat Completions 的服务
 | `GET` | `/api/health` | 健康检查：`{ ok, mock }` |
 | `GET` | `/api/config` | 浏览器可见配置：默认模型、上游地址、是否已配置服务端 Key、是否演示模式、限制；不含密钥 |
 | `POST` | `/api/models` | 请求体 `{ baseUrl? }`（可选，覆盖服务端默认地址），请求头可选 `X-LLM-API-Key`；服务端请求上游 `GET /models`，返回 `{ models: string[] }` |
-| `POST` | `/api/chat` | 请求体 `{ host, messages, context?, model? }`；返回 `text/event-stream`，事件为 `delta`、`done`、`error` 三类 JSON（`data: {...}`） |
+| `POST` | `/api/chat` | 请求体 `{ host, messages, context?, model?, images? }`；`images` 为可选的 base64 data URL 数组（PNG/JPEG/WebP，最多 4 张、单张 ≤ 3 MB、总计 ≤ 8 MB），服务端会把它们转换成最后一条用户消息的 `image_url` 内容块；返回 `text/event-stream`，事件为 `delta`、`done`、`error` 三类 JSON（`data: {...}`） |
 
 `POST /api/chat` 的错误约定：在开始流式响应之前发生的错误返回 JSON `{ error: { code, message, details? } }` 和合适的 HTTP 状态码；流式开始后出现的错误以 `{ type: "error", code, message }` SSE 事件返回。上游 401/429 等错误会映射为可读中文提示，不会回显请求头或密钥。
+
+图片相关错误码包括 `INVALID_IMAGES`、`INVALID_IMAGE`、`TOO_MANY_IMAGES`、`IMAGE_TOO_LARGE`、`IMAGES_TOO_LARGE`；请求体超限返回 `PAYLOAD_TOO_LARGE`（413）。
 
 `POST /api/models` 的错误码包括 `INVALID_BASE_URL`、`INVALID_API_KEY`、`MOCK_MODE`、`MODELS_AUTH`、`MODELS_NOT_FOUND`、`MODELS_RATE_LIMIT`、`MODELS_UNREACHABLE`、`MODELS_TIMEOUT`、`MODELS_INVALID_RESPONSE` 等，均返回 `{ error: { code, message } }`。
 
@@ -387,8 +402,8 @@ DeepSeek / OpenAI / Ollama / 其他兼容 Chat Completions 的服务
 
 ```bash
 pnpm build             # tsc 类型检查 + Vite 生产构建
-pnpm test              # Node 单元 + API 集成测试（78 项）
-pnpm test:e2e          # Playwright/Chrome 端到端（11 个场景，自动生成 docs/screenshots）
+pnpm test              # Node 单元 + API 集成测试（84 项）
+pnpm test:e2e          # Playwright/Chrome 端到端（12 个场景，自动生成 docs/screenshots）
 pnpm validate:manifest # Microsoft office-addin-manifest 校验
 ```
 
@@ -397,8 +412,8 @@ pnpm validate:manifest # Microsoft office-addin-manifest 校验
 当前仓库在本机通过的验证：
 
 - TypeScript 类型检查与生产构建；
-- 78 项 Node 测试（Markdown 转换、幻灯片拆分、SSE 解析、请求校验、Base URL 校验与覆盖转发、获取可用模型 `/models` 解析与错误映射、Excel 显示文本合并与日期序列回退、三端校对条目定位候选解析、原文核对与跨表格/跨分句搜索回退、校对请求识别、严格校对提示规则、思考模式参数、模型只推理无正文/空回答的错误映射、文档自动打开设置读写、提示词、Mock API、真实转发、上游错误映射、413/400 路径等）；
-- 11 条 Playwright E2E 场景（三端欢迎页/对话/写入动作、复制、上下文开关、设置持久化、获取并点选可用模型、在任务窗格修改 Base URL 并真实转发、Word / Excel / PowerPoint 校对结果点击定位、停止生成、缺少密钥错误卡片、Office 环境下自动打开开关读写、320px 窄栏无横向溢出）；
+- 84 项 Node 测试（Markdown 转换、幻灯片拆分、SSE 解析、请求校验、图片 data URL/文件签名/大小/数量校验、图片以 `image_url` 随最后一条用户消息转发、Base URL 校验与覆盖转发、获取可用模型 `/models` 解析与错误映射、Excel 显示文本合并与日期序列回退、三端校对条目定位候选解析、原文核对与跨表格/跨分句搜索回退、校对请求识别、严格校对提示规则、思考模式参数、模型只推理无正文/空回答的错误映射、文档自动打开设置读写、提示词、Mock API、真实转发、上游错误映射、413/400 路径等）；
+- 12 条 Playwright E2E 场景（三端欢迎页/对话/写入动作、复制、上下文开关、设置持久化、获取并点选可用模型、在任务窗格修改 Base URL 并真实转发、Word / Excel / PowerPoint 校对结果点击定位、Word 添加/移除截图并通过附件发送、停止生成、缺少密钥错误卡片、Office 环境下自动打开开关读写、320px 窄栏无横向溢出）；
 - Microsoft `office-addin-manifest` 清单校验；
 - Vite 开发模式 HTTPS 与 API 代理的实际启动验证。
 - macOS 按需启动配置的实际安装与运行验证（launchd Sockets 待命、**登录态不运行 Node**、首次插件请求自动拉起代理与 HTTPS 后端、`./stop.sh` 后仍可按需唤醒、通过真实模型完成流式对话）。

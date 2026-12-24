@@ -72,7 +72,21 @@ export function ChatMessages({
         if (message.role === 'user') {
           return (
             <div className="message user" key={message.id}>
-              <div className="user-bubble">{message.content}</div>
+              <div className="user-bubble">
+                {message.images && message.images.length > 0 ? (
+                  <div className="user-bubble-images" aria-label="随消息附带的图片">
+                    {message.images.map((image) => (
+                      <img
+                        key={image.id}
+                        src={image.dataUrl}
+                        alt={`用户附带的图片：${image.name}`}
+                        title={image.name}
+                      />
+                    ))}
+                  </div>
+                ) : null}
+                {message.content ? <div className="user-bubble-text">{message.content}</div> : null}
+              </div>
             </div>
           );
         }

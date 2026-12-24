@@ -14,6 +14,14 @@ export interface DocContext {
   error?: string;
 }
 
+export interface ChatImage {
+  id: string;
+  name: string;
+  mimeType: string;
+  size: number;
+  dataUrl: string;
+}
+
 export type OfficeAction =
   | 'word-insert'
   | 'word-replace'
@@ -32,6 +40,8 @@ export interface ChatMessage {
   contextText?: string;
   /** 这条回答是否针对用户的校对/查错请求生成。 */
   isProofreading?: boolean;
+  /** 用户随这条消息附带的截图/图片（只用于界面展示，历史记录只发送文字）。 */
+  images?: ChatImage[];
   createdAt: number;
 }
 
@@ -53,6 +63,7 @@ export type IconName =
   | 'logo'
   | 'spark'
   | 'document'
+  | 'image'
   | 'pen'
   | 'expand'
   | 'translate'

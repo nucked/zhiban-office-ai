@@ -54,7 +54,8 @@ export function createApp({ config = readConfig(), distDir = DEFAULT_DIST_DIR } 
     next();
   });
 
-  app.use(express.json({ limit: LIMITS.maxBodyBytes, type: ['application/json'] }));
+  const smallJson = express.json({ limit: LIMITS.maxBodyBytes, type: ['application/json'] });
+  const chatJson = express.json({ limit: LIMITS.maxChatBodyBytes, type: ['application/json'] });
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, mock: config.mock });
@@ -65,7 +66,7 @@ export function createApp({ config = readConfig(), distDir = DEFAULT_DIST_DIR } 
     res.json(publicConfig(config));
   });
 
-  app.post('/api/models', async (req, res, next) => {
+  app.post('/api/models', smallJson, async (req, res, next) => {
     try {
       if (config.mock) {
         throw new RequestError(
@@ -103,7 +104,7 @@ export function createApp({ config = readConfig(), distDir = DEFAULT_DIST_DIR } 
     }
   });
 
-  app.post('/api/chat', async (req, res, next) => {
+  app.post('/api/chat', chatJson, async (req, res, next) => {
     let abortController;
     let timeout;
     let timedOut = false;
@@ -240,7 +241,10 @@ export function createApp({ config = readConfig(), distDir = DEFAULT_DIST_DIR } 
     }
     if (error?.type === 'entity.too.large' || error?.status === 413) {
       res.status(413).json({
-        error: { code: 'PAYLOAD_TOO_LARGE', message: '请求内容过大，请缩短文档上下文或对话后重试。' },
+        error: {
+          code: 'PAYLOAD_TOO_LARGE',
+          message: '请求内容过大，请缩短文档上下文、减少图片或对话后重试。',
+        },
       });
       return;
     }

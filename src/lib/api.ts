@@ -90,6 +90,7 @@ export interface StreamChatInput {
   baseUrl: string;
   apiKey: string;
   signal: AbortSignal;
+  images?: string[];
   onDelta: (content: string) => void;
 }
 
@@ -101,6 +102,7 @@ export async function streamChat({
   baseUrl,
   apiKey,
   signal,
+  images = [],
   onDelta,
 }: StreamChatInput): Promise<void> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -115,6 +117,7 @@ export async function streamChat({
       context && context.text.trim()
         ? { kind: context.kind, title: context.title, text: context.text }
         : undefined,
+    images: images.length > 0 ? images : undefined,
   };
 
   let response: Response;

@@ -115,10 +115,19 @@ function mockPowerPoint(prompt, contextText) {
   ].join('\n');
 }
 
-export function buildMockReply({ host, messages, context }) {
+export function buildMockReply({ host, messages, context, images = [] }) {
   const prompt = messages.at(-1)?.content || '';
   const contextText = context?.text || '';
-  if (host === 'excel') return mockExcel(prompt, contextText);
-  if (host === 'powerpoint') return mockPowerPoint(prompt, contextText);
-  return mockWord(prompt, contextText);
+  let reply;
+  if (host === 'excel') reply = mockExcel(prompt, contextText);
+  else if (host === 'powerpoint') reply = mockPowerPoint(prompt, contextText);
+  else reply = mockWord(prompt, contextText);
+  if (images.length > 0) {
+    return [
+      `> 已收到 ${images.length} 张图片；当前为演示模式，不会真正调用视觉模型识别图片内容。`,
+      '',
+      reply,
+    ].join('\n');
+  }
+  return reply;
 }

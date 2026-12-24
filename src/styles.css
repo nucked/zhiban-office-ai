@@ -837,6 +837,30 @@ button:disabled {
   white-space: pre-wrap;
 }
 
+.user-bubble-images {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-bottom: 7px;
+}
+
+.user-bubble-images img {
+  display: block;
+  width: auto;
+  max-width: min(132px, 36vw);
+  height: auto;
+  max-height: 92px;
+  border: 1px solid rgba(23, 60, 49, 0.12);
+  border-radius: 9px;
+  background: #fff;
+  object-fit: cover;
+}
+
+.user-bubble-text {
+  white-space: pre-wrap;
+}
+
 .message.assistant {
   display: flex;
   align-items: flex-start;
@@ -1329,6 +1353,57 @@ button:disabled {
     0 0 0 3px rgba(23, 60, 49, 0.06);
 }
 
+.composer-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding-bottom: 9px;
+}
+
+.attachment-chip {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2, #f4f0e6);
+}
+
+.attachment-chip img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.attachment-remove {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: inline-flex;
+  width: 17px;
+  height: 17px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(16, 38, 30, 0.78);
+  color: #fffaf0;
+  cursor: pointer;
+}
+
+.attachment-remove:hover:not(:disabled) {
+  background: rgba(16, 38, 30, 0.94);
+}
+
+.attachment-remove:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 .composer-input {
   display: block;
   width: 100%;
@@ -1355,6 +1430,47 @@ button:disabled {
   justify-content: space-between;
   gap: 8px;
   margin-top: 3px;
+}
+
+.composer-tools {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.attach-button {
+  display: inline-flex;
+  height: 25px;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease,
+    opacity 0.15s ease;
+}
+
+.attach-button:hover:not(:disabled) {
+  border-color: var(--line);
+  background: rgba(23, 60, 49, 0.055);
+  color: var(--forest);
+}
+
+.attach-button:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .context-indicator {

@@ -10,6 +10,10 @@ export const LIMITS = Object.freeze({
   maxApiKeyChars: 512,
   maxBaseUrlChars: 2048,
   maxBodyBytes: 120_000,
+  maxChatBodyBytes: 14 * 1024 * 1024,
+  maxImages: 4,
+  maxImageBytes: 3 * 1024 * 1024,
+  maxImagesTotalBytes: 8 * 1024 * 1024,
 });
 
 function toPositiveInt(value, fallback, { min = 1, max = Number.MAX_SAFE_INTEGER } = {}) {
