@@ -17,6 +17,7 @@ import {
   saveAutoOpenSetting,
   type AutoOpenSettingsLike,
 } from './autoOpen';
+import { mergeExcelDisplayMatrix } from './excelContext';
 
 export interface OfficeActionResult {
   message: string;
@@ -204,9 +205,13 @@ async function readExcelContext(limit: number): Promise<DocContext> {
       const rows = Math.min(selection.rowCount, SELECTION_ROWS);
       const cols = Math.min(selection.columnCount, SELECTION_COLS);
       const range = sheet.getRangeByIndexes(selection.rowIndex, selection.columnIndex, rows, cols);
-      range.load('values');
+      range.load('values,text');
       await context.sync();
-      rawText = matrixToContext(range.values as unknown[][], rows, cols);
+      rawText = matrixToContext(
+        mergeExcelDisplayMatrix(range.values as unknown[][], range.text as unknown[][]),
+        rows,
+        cols,
+      );
       title = '所选区域';
       detail = `${selection.address} · ${selection.rowCount} 行 × ${selection.columnCount} 列`;
       truncated = selection.rowCount > rows || selection.columnCount > cols;
@@ -215,9 +220,13 @@ async function readExcelContext(limit: number): Promise<DocContext> {
       const rows = Math.min(used.rowCount, SHEET_ROWS);
       const cols = Math.min(used.columnCount, SHEET_COLS);
       const range = sheet.getRangeByIndexes(used.rowIndex, used.columnIndex, rows, cols);
-      range.load('values');
+      range.load('values,text');
       await context.sync();
-      rawText = matrixToContext(range.values as unknown[][], rows, cols);
+      rawText = matrixToContext(
+        mergeExcelDisplayMatrix(range.values as unknown[][], range.text as unknown[][]),
+        rows,
+        cols,
+      );
       title = '工作表数据';
       detail = `已用区域 ${used.address} · ${used.rowCount} 行 × ${used.columnCount} 列`;
       truncated = used.rowCount > rows || used.columnCount > cols;

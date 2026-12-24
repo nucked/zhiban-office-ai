@@ -10,6 +10,7 @@ import { SettingsPanel } from './components/SettingsPanel';
 import { HOST_LABEL, QUICK_ACTIONS } from './lib/actions';
 import { ApiError, fetchServerConfig, streamChat } from './lib/api';
 import { parseMatrixFromMarkdown } from './lib/markdown';
+import { isProofreadingRequest } from './lib/locate';
 import { createHostRuntime, toUserFacingOfficeError, type HostRuntime } from './lib/office';
 import { loadPreferences, savePreferences, type StoredPreferences } from './lib/storage';
 import type {
@@ -259,6 +260,7 @@ export default function App() {
       content: '',
       status: 'streaming',
       contextText: contextForTurn?.text,
+      isProofreading: isProofreadingRequest(userText),
       createdAt: Date.now(),
     };
 

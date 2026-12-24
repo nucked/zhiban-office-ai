@@ -30,6 +30,8 @@ export interface ChatMessage {
   errorCode?: string;
   /** 生成这条回答时实际发送给模型的文档上下文快照（用于验证引文）。 */
   contextText?: string;
+  /** 这条回答是否针对用户的校对/查错请求生成。 */
+  isProofreading?: boolean;
   createdAt: number;
 }
 

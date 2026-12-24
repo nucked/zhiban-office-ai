@@ -20,6 +20,14 @@ const MAX_CANDIDATES = 8;
 const MIN_QUOTE_CHARS = 3;
 const MAX_QUOTE_CHARS = 160;
 
+const PROOFREADING_REQUEST_PATTERN =
+  /(错别字|错字|校对|纠错|笔误|找错|查找错|检查[^。\n]{0,12}错|病句|标点[^。\n]{0,8}错)/;
+
+/** 判断用户是否在请求校对/查错（与 server/prompts.mjs 的校对规则触发条件一致）。 */
+export function isProofreadingRequest(text: string): boolean {
+  return PROOFREADING_REQUEST_PATTERN.test(text);
+}
+
 // 这些词通常标志着“修改建议”的开始；之前的引文才是文档原文。
 const SUGGESTION_MARKERS = [
   '→',

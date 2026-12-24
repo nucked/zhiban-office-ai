@@ -8,6 +8,7 @@ import {
   extractLocatePlan,
   filterGroundedCandidates,
   hastToPlainText,
+  isProofreadingRequest,
   normalizeForLocate,
   shortenLocateLabel,
 } from '../src/lib/locate.ts';
@@ -146,6 +147,28 @@ describe('Word 校对结果定位解析', () => {
   it('普通总结列表不会出现定位按钮', () => {
     assert.deepEqual(extractLocateCandidates('主题明确：围绕核心议题展开，没有明显偏题。'), []);
     assert.deepEqual(extractLocateCandidates('建议补充行动项，明确负责人和时间节点。'), []);
+  });
+
+  it('正确识别校对请求，普通分析/总结请求不会被当作校对', () => {
+    assert.equal(isProofreadingRequest('查找错别字'), true);
+    assert.equal(isProofreadingRequest('帮我校对一下这份合同'), true);
+    assert.equal(isProofreadingRequest('检查标点错误'), true);
+    assert.equal(isProofreadingRequest('分析数据'), false);
+    assert.equal(isProofreadingRequest('请总结这份表格的收支情况'), false);
+  });
+
+  it('Excel 分析里的“短日期”引用不在表格上下文中，且分析请求不显示原文未找到', () => {
+    const answerItem =
+      '5. 日期列显示为数字（如 46230），实际值为 2026-07-27，把该列设为“短日期”格式即可正常显示。';
+    const plan = extractLocatePlan(answerItem);
+    assert.equal(plan.kind, 'quote');
+    assert.deepEqual(plan.candidates, ['短日期']);
+    assert.deepEqual(
+      filterGroundedCandidates(plan.candidates, '日期\t金额\t摘要\t备注\n2026/7/27\t171\t\t液压撑杆'),
+      [],
+    );
+    // 用户只要求“分析”，这类未命中的引号不应被标成“原文未找到”。
+    assert.equal(isProofreadingRequest('分析'), false);
   });
 
   it('没有引用的普通条目里出现引文时仍可定位', () => {

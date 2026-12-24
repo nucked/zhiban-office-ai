@@ -103,6 +103,7 @@ export function ChatMessages({
                     locateDisabled={locating !== null}
                     contextText={message.contextText}
                     locateLabel={locateLabel}
+                    isProofreadingAnswer={message.isProofreading}
                   />
                 </div>
               ) : null}

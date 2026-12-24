@@ -16,6 +16,8 @@ interface MarkdownViewProps {
   contextText?: string;
   /** 宿主界面名称，如“Word 文档”“Excel 工作表”“PowerPoint 演示文稿”。 */
   locateLabel?: string;
+  /** 只有校对类回答才把未核对的引文标成“原文未找到”。 */
+  isProofreadingAnswer?: boolean;
 }
 
 export function MarkdownView({
@@ -25,6 +27,7 @@ export function MarkdownView({
   locateDisabled = false,
   contextText,
   locateLabel = 'Office 内容',
+  isProofreadingAnswer = false,
 }: MarkdownViewProps) {
   return (
     <div className="markdown">
@@ -50,6 +53,9 @@ export function MarkdownView({
             if (plan.kind === 'quote' && contextText) {
               candidates = filterGroundedCandidates(plan.candidates, contextText);
               if (candidates.length === 0) {
+                // 分析/总结类回答中也可能出现“短日期”这类格式术语的引号；
+                // 它们不是校对条目，不应显示“原文未找到”的警告。
+                if (!isProofreadingAnswer) return <li>{children}</li>;
                 return (
                   <li>
                     {children}
